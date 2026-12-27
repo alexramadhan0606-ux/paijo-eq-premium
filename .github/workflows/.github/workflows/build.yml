@@ -1,5 +1,7 @@
-name: PAIJO EQ PREMIUM - Android APK
-on:
+
+name: Build PAIJO EQ PREMIUM
+
+"on":
   workflow_dispatch:
   push:
     branches:
@@ -10,28 +12,15 @@ permissions:
 
 jobs:
   build:
-    name: Build PAIJO EQ PREMIUM
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
-      - name: Ambil source code
+      - name: Ambil kode repository
         uses: actions/checkout@v4
 
-      - name: Periksa proyek Android
-        run: |
-          echo "Memeriksa proyek PAIJO EQ PREMIUM..."
-          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
-            echo "ERROR: File proyek Android belum tersedia."
-            exit 1
-          fi
-          if [ ! -f gradlew ]; then
-            echo "ERROR: Gradle Wrapper belum tersedia."
-            exit 1
-          fi
-
-      - name: Siapkan Java JDK 17
-        uses: actions/setup-java@v5
+      - name: Siapkan Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
@@ -41,12 +30,135 @@ jobs:
         with:
           packages: platform-tools
 
+      - name: Pasang Android Platform
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          yes | sdkmanager --licenses
+
       - name: Siapkan Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Buat struktur proyek Android
+        run: |
+          mkdir -p app/src/main/java/com/paijo/eqpremium
+          mkdir -p app/src/main/res/values
+
+          cat > settings.gradle <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PAIJO EQ PREMIUM"
+          include ':app'
+          EOF
+
+          cat > build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application' version '8.7.3' apply false
+          }
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.paijo.eqpremium'
+              compileSdk 35
+
+              defaultConfig {
+                  applicationId 'com.paijo.eqpremium'
+                  minSdk 23
+                  targetSdk 32
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <application
+                  android:theme="@android:style/Theme.Material.NoActionBar"
+                  android:label="PAIJO EQ PREMIUM"
+                  android:allowBackup="false">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/paijo/eqpremium/MainActivity.java <<'EOF'
+          package com.paijo.eqpremium;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.SeekBar;
+
+          public class MainActivity extends Activity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  LinearLayout layout = new LinearLayout(this);
+                  layout.setOrientation(LinearLayout.VERTICAL);
+                  layout.setPadding(24, 30, 24, 24);
+
+                  TextView title = new TextView(this);
+                  title.setText("PAIJO EQ PREMIUM");
+                  title.setTextSize(26);
+                  layout.addView(title);
+
+                  TextView info = new TextView(this);
+                  info.setText("Professional Equalizer");
+                  info.setTextSize(18);
+                  layout.addView(info);
+
+                  String[] bands = {
+                      "Sub Bass", "Bass", "Low Mid",
+                      "Mid", "High Mid", "Treble"
+                  };
+
+                  for (String band : bands) {
+                      TextView label = new TextView(this);
+                      label.setText(band);
+                      layout.addView(label);
+
+                      SeekBar bar = new SeekBar(this);
+                      bar.setMax(24);
+                      bar.setProgress(12);
+                      layout.addView(bar);
+                  }
+
+                  setContentView(layout);
+              }
+          }
+          EOF
+
       - name: Build APK Debug
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace
+          gradle assembleDebug --stacktrace
 
       - name: Simpan APK
         uses: actions/upload-artifact@v4

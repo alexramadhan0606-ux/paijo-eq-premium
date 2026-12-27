@@ -39,13 +39,12 @@ jobs:
           java-version: '17'
 
       - name: Siapkan Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
       - name: Siapkan Gradle
         uses: gradle/actions/setup-gradle@v4
-
       - name: Build APK Debug
         run: |
           chmod +x gradlew
